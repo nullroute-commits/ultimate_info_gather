@@ -10,6 +10,7 @@ import contextlib
 import os
 import platform
 import re
+import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -27,6 +28,7 @@ from ..models.software import (
     SoftwareInfo,
     SystemService,
 )
+from . import macos
 from .base import BaseCollector
 
 
@@ -124,6 +126,8 @@ class SoftwareCollector(BaseCollector[SoftwareInfo]):
 
     async def _get_os_info(self) -> OSInfo | None:
         """Get operating system information."""
+        if platform.system() == 'Darwin':
+            return await macos.os_info(self)
         try:
             # Read os-release
             os_release = await self.read_file_async('/etc/os-release')
@@ -169,6 +173,9 @@ class SoftwareCollector(BaseCollector[SoftwareInfo]):
 
     async def _get_kernel_modules(self) -> list[KernelModule]:
         """Get loaded kernel modules."""
+        if platform.system() == 'Darwin':
+            self.add_warning('macOS kernel extensions are not collected')
+            return []
         modules = []
 
         try:
@@ -195,6 +202,11 @@ class SoftwareCollector(BaseCollector[SoftwareInfo]):
 
     async def _get_installed_packages(self) -> list[InstalledPackage]:
         """Get installed system packages."""
+        if platform.system() == 'Darwin':
+            if not shutil.which('brew'):
+                self.add_warning('Homebrew is not installed; macOS package inventory is unavailable')
+                return []
+            return await macos.packages(self)
         packages = []
 
         # Try opkg (OpenWrt/embedded)
@@ -289,6 +301,8 @@ class SoftwareCollector(BaseCollector[SoftwareInfo]):
 
     async def _get_package_managers(self) -> list[str]:
         """Get available package managers."""
+        if platform.system() == 'Darwin':
+            return ['brew'] if shutil.which('brew') else []
         managers = []
 
         pm_commands = ['opkg', 'apt', 'apt-get', 'dpkg', 'yum', 'dnf', 'rpm', 'pacman', 'zypper', 'apk', 'snap', 'flatpak']
@@ -353,6 +367,8 @@ class SoftwareCollector(BaseCollector[SoftwareInfo]):
         each with enabled state, main PID, owning user, start time, and current
         memory/CPU usage via batched ``systemctl show`` calls.
         """
+        if platform.system() == 'Darwin':
+            return await macos.services(self)
         services: list[SystemService] = []
 
         # Discover the set of loaded service units.
@@ -532,6 +548,8 @@ class SoftwareCollector(BaseCollector[SoftwareInfo]):
 
     async def _get_init_system(self) -> str | None:
         """Detect the init system."""
+        if platform.system() == 'Darwin':
+            return 'launchd'
         # Check for systemd
         if Path('/run/systemd/system').exists():
             return 'systemd'
@@ -628,6 +646,8 @@ class SoftwareCollector(BaseCollector[SoftwareInfo]):
         average over the process lifetime (matching ``ps`` ``%CPU``), which is
         deterministic for a one-shot collector.
         """
+        if platform.system() == 'Darwin':
+            return await macos.processes(self)
         processes: list[RunningProcess] = []
 
         # System-wide values needed to derive per-process metrics (read once).
@@ -842,6 +862,8 @@ class SoftwareCollector(BaseCollector[SoftwareInfo]):
 
     async def _check_can_manage_services(self) -> bool:
         """Check if we can manage services."""
+        if platform.system() == 'Darwin':
+            return hasattr(os, 'geteuid') and os.geteuid() == 0
         if hasattr(os, 'geteuid') and os.geteuid() == 0:
             return True
 
@@ -850,6 +872,8 @@ class SoftwareCollector(BaseCollector[SoftwareInfo]):
 
     async def _check_can_load_modules(self) -> bool:
         """Check if we can load kernel modules."""
+        if platform.system() == 'Darwin':
+            return False
         if hasattr(os, 'geteuid') and os.geteuid() == 0:
             return True
 

@@ -11,7 +11,7 @@ implemented capabilities, known bugs, and delivery priorities.
 | **Name** | Ultimate Info Gather |
 | **Type** | Async Python system inspection framework |
 | **Runtime** | Python 3.11+ |
-| **Primary target** | Linux |
+| **Primary target** | Linux (macOS supported) |
 | **Canonical skill / SoT** | `/agent.md` |
 | **Published mirror** | `docs/agent.md` |
 
@@ -90,6 +90,27 @@ Implemented in `src/collectors/software_collector.py`:
 - Service discovery via `systemctl`, enriched via `systemctl show`
 - Container discovery via Docker and Podman
 - Running process snapshot from `/proc` with full per-process telemetry
+
+### 6. macOS support
+
+Implemented in `src/collectors/macos.py` and selected at runtime when
+`platform.system()` is `Darwin`. It uses built-in utilities only (no extra
+dependencies); a missing or failing command becomes a report warning and the
+affected field stays empty:
+
+- Hardware: CPU and memory via `sysctl`/`vm_stat`, storage via `diskutil`,
+  board, hardware UUID, and GPUs via `system_profiler`, interfaces via `ifconfig`
+- Network: interfaces, routes (`netstat -rn`), ARP (`arp -an`), connections
+  and listening ports (`netstat -an`), DNS from `/etc/resolv.conf`
+- Software: OS version and boot time, Homebrew formulae/casks, `launchd` jobs
+  from `launchctl list`, and a process snapshot from `ps`
+- Permissions: users, groups, sudo, filesystem checks, resources and ulimits;
+  mounts come from `mount`
+
+Not collected on macOS: Linux capabilities, SELinux/AppArmor, kernel modules,
+USB devices, virtualization detection, firewall status, interface byte
+counters, and process ownership of connections. CI runs the test suite on
+`macos-latest`.
 
 ## Verified Current Bugs and Gaps
 

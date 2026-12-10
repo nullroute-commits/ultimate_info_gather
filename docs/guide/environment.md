@@ -79,7 +79,7 @@ The collector detects these execution modes:
 |------|-------------|
 | `LINUX` | Linux-based OS |
 | `WINDOWS` | Windows OS |
-| `MACOS` | macOS / Darwin |
+| `MACOS` | macOS / Darwin (container and WSL checks are skipped) |
 | `BSD` | BSD variants |
 | `UNKNOWN` | Unrecognized platform |
 

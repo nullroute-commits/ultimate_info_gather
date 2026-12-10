@@ -14,7 +14,15 @@ Async Python 3.11+ system inspection for environment, permissions, hardware, net
 ## Requirements
 
 - Python 3.11+
-- Linux as the primary target platform
+- Linux (primary) or macOS; see [macOS support](#macos-support)
+
+## macOS support
+
+On macOS the collectors use native tools (`sysctl`, `vm_stat`, `diskutil`, `system_profiler`,
+`ifconfig`, `netstat`, `arp`, `launchctl`, `ps`, and Homebrew when installed) instead of
+`/proc` and `/sys`. Fields with no macOS equivalent (Linux capabilities, SELinux/AppArmor, kernel
+modules, USB, firewall, interface counters) are left empty. Running with `sudo` is not required;
+unavailable data is reported as warnings.
 
 ## Install
 

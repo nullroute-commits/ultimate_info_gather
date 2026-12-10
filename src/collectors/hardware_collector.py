@@ -25,6 +25,7 @@ from ..models.hardware import (
     USBDevice,
 )
 from ..models.permissions import PermissionsInfo
+from . import macos
 from .base import BaseCollector
 
 
@@ -54,6 +55,25 @@ class HardwareCollector(BaseCollector[HardwareInfo]):
     async def collect(self) -> HardwareInfo:
         """Collect hardware information."""
         timestamp = datetime.now()
+
+        if platform.system() == 'Darwin':
+            cpu_info, memory_info, storage_devices, network_interfaces, profile = await self.gather_with_errors(
+                macos.cpu(self), macos.memory(self), macos.storage(self),
+                macos.hardware_interfaces(self), macos.system_profile(self),
+            )
+            storage_devices = storage_devices or []
+            network_interfaces = network_interfaces or []
+            board, uuid, gpus = profile or (None, None, [])
+            self.add_warning('macOS USB and virtualization details are not collected')
+            return HardwareInfo(
+                timestamp=timestamp, system_board=board, machine_id=None, product_uuid=uuid,
+                cpu=cpu_info, memory=memory_info, storage_devices=storage_devices,
+                network_interfaces=network_interfaces, gpus=gpus, usb_devices=[],
+                device_access_summary=await self._build_access_summary(
+                    storage_devices, network_interfaces, gpus, []),
+                is_virtual_machine=False, hypervisor=None, vm_type=None,
+                errors=self._errors.copy(),
+            )
 
         # Collect all hardware info in parallel where possible
         (

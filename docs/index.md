@@ -89,4 +89,4 @@ graph LR
 ## Requirements
 
 - Python 3.11 or higher
-- Linux operating system
+- Linux or macOS
