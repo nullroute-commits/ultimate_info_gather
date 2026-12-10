@@ -15,7 +15,7 @@ delivery priorities.
 
 ## Identity
 
-- **Project type**: Async Python 3.11+ Linux system inspection framework
+- **Project type**: Async Python 3.11+ system inspection framework (Linux primary, macOS supported)
 - **Primary entry points**: `main.py`, `info-gather` console script, `src/orchestrator.py`
 - **Primary outputs**: JSON, Markdown, and text system reports
 - **Published mirror**: `docs/agent.md`
@@ -121,6 +121,27 @@ Implemented in `src/collectors/software_collector.py`:
 - Running process snapshot from `/proc` with full per-process telemetry
   (CPU %, memory bytes/percent, thread count, start time, and cwd), captured in
   deterministic PID order
+
+### 6. macOS support
+
+Implemented in `src/collectors/macos.py` and selected at runtime when
+`platform.system()` is `Darwin`. It uses built-in utilities only (no extra
+dependencies); a missing or failing command becomes a report warning and the
+affected field stays empty:
+
+- Hardware: CPU and memory via `sysctl`/`vm_stat`, storage via `diskutil`,
+  board, hardware UUID, and GPUs via `system_profiler`, interfaces via `ifconfig`
+- Network: interfaces, routes (`netstat -rn`), ARP (`arp -an`), connections
+  and listening ports (`netstat -an`), DNS from `/etc/resolv.conf`
+- Software: OS version and boot time, Homebrew formulae/casks, `launchd` jobs
+  from `launchctl list`, and a process snapshot from `ps`
+- Permissions: users, groups, sudo, filesystem checks, resources and ulimits;
+  mounts come from `mount`
+
+Not collected on macOS: Linux capabilities, SELinux/AppArmor, kernel modules,
+USB devices, virtualization detection, firewall status, interface byte
+counters, and process ownership of connections. CI runs the test suite on
+`macos-latest`.
 
 ## Verified Current Bugs and Gaps
 

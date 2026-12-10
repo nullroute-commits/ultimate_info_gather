@@ -143,6 +143,8 @@ class EnvironmentCollector(BaseCollector[EnvironmentState]):
 
     async def _check_is_container(self) -> bool:
         """Check if running inside a container."""
+        if platform.system() == 'Darwin':
+            return False
         # Check for Docker
         if Path('/.dockerenv').exists():
             return True
@@ -160,6 +162,8 @@ class EnvironmentCollector(BaseCollector[EnvironmentState]):
 
     async def _check_is_wsl(self) -> bool:
         """Check if running under Windows Subsystem for Linux."""
+        if platform.system() == 'Darwin':
+            return False
         # Check kernel release
         try:
             uname = platform.uname()
@@ -174,6 +178,12 @@ class EnvironmentCollector(BaseCollector[EnvironmentState]):
 
     async def _get_process_name(self, pid: int) -> str | None:
         """Get process name by PID."""
+        if platform.system() == 'Darwin':
+            ret, output, error = await self.run_command(['ps', '-p', str(pid), '-o', 'comm='])
+            if ret != 0:
+                self.add_warning(f"Failed to get process name: {error.strip()}")
+                return None
+            return output.strip() or None
         cmdline_content = await self.read_file_async(f'/proc/{pid}/comm')
         if cmdline_content:
             return cmdline_content.strip()

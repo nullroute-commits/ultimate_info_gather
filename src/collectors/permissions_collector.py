@@ -9,7 +9,9 @@ from __future__ import annotations
 import contextlib
 import grp
 import os
+import platform
 import pwd
+import re
 import resource
 from datetime import datetime
 from pathlib import Path
@@ -25,6 +27,7 @@ from ..models.permissions import (
     ResourceInfo,
     ResourceLimits,
 )
+from . import macos
 from .base import BaseCollector
 
 
@@ -198,7 +201,8 @@ class PermissionsCollector(BaseCollector[PermissionsInfo]):
             return PermissionLevel.PRIVILEGED
 
         # Check for sandboxing
-        sandbox_content = await self.read_file_async('/proc/self/status')
+        sandbox_content = (await self.read_file_async('/proc/self/status')
+                           if platform.system() != 'Darwin' else None)
         if sandbox_content and 'Seccomp:\t2' in sandbox_content:
             return PermissionLevel.SANDBOXED
 
@@ -217,6 +221,8 @@ class PermissionsCollector(BaseCollector[PermissionsInfo]):
         kernel (``/proc/sys/kernel/cap_last_cap``), naming any capability beyond
         the known set as ``cap_<n>`` so newer kernels are fully covered.
         """
+        if platform.system() == 'Darwin':
+            return []
         capabilities: list[CapabilityInfo] = []
 
         # Read capability info from /proc/self/status
@@ -378,7 +384,14 @@ class PermissionsCollector(BaseCollector[PermissionsInfo]):
 
         # Memory info
         mem_total = mem_avail = 0
-        meminfo = await self.read_file_async('/proc/meminfo')
+        if platform.system() == 'Darwin':
+            memory = await macos.memory(self)
+            if memory:
+                mem_total = memory.total_bytes
+                mem_avail = memory.available_bytes
+            meminfo = None
+        else:
+            meminfo = await self.read_file_async('/proc/meminfo')
         if meminfo:
             for line in meminfo.split('\n'):
                 if line.startswith('MemTotal:'):
@@ -409,6 +422,17 @@ class PermissionsCollector(BaseCollector[PermissionsInfo]):
         """Get disk partition information."""
         partitions = []
 
+        if platform.system() == 'Darwin':
+            output = await macos.command(self, ['mount'])
+            if output is not None:
+                for line in output.splitlines():
+                    match = re.match(r'^(\S+) on (.+) \(([^,]+)(?:, (.*))?\)$', line)
+                    if match and match.group(1).startswith('/dev/'):
+                        partitions.append({
+                            'device': match.group(1), 'mountpoint': match.group(2),
+                            'fstype': match.group(3), 'options': match.group(4) or '',
+                        })
+            return partitions
         mounts = await self.read_file_async('/proc/mounts')
         if mounts:
             for line in mounts.split('\n'):
@@ -425,6 +449,8 @@ class PermissionsCollector(BaseCollector[PermissionsInfo]):
 
     async def _get_network_interface_names(self) -> list[str]:
         """Get list of network interface names."""
+        if platform.system() == 'Darwin':
+            return [item.name for item in await macos.interfaces(self)]
         interfaces = []
 
         net_path = Path('/sys/class/net')

@@ -3,7 +3,7 @@
 ## Requirements
 
 - **Python**: 3.11 or higher
-- **Operating System**: Linux (primary target)
+- **Operating System**: Linux (primary target) or macOS (uses native `sysctl`, `diskutil`, `ifconfig`, `netstat`, `launchctl`, and `ps`)
 - **Privileges**: Some features require elevated privileges for full data collection
 
 ## Install from Source

@@ -9,6 +9,7 @@ and firewall status.
 from __future__ import annotations
 
 import contextlib
+import platform
 import re
 from datetime import datetime
 from pathlib import Path
@@ -29,6 +30,7 @@ from ..models.network import (
     RouteType,
 )
 from ..models.permissions import PermissionsInfo
+from . import macos
 from .base import BaseCollector
 
 
@@ -65,6 +67,32 @@ class NetworkCollector(BaseCollector[NetworkInfo]):
     async def collect(self) -> NetworkInfo:
         """Collect comprehensive network information."""
         timestamp = datetime.now()
+
+        if platform.system() == 'Darwin':
+            interfaces, routes, dns, arp, connection_data = await self.gather_with_errors(
+                macos.interfaces(self), macos.routes(self), self._get_dns_config(),
+                macos.arp(self), macos.connections(self),
+            )
+            interfaces = interfaces or []
+            routes = routes or []
+            connections, listening = connection_data or ([], [])
+            default = next((route for route in routes if route.route_type == RouteType.DEFAULT), None)
+            self.add_warning(
+                'macOS interface counters, process ownership of connections, and firewall '
+                'status are not collected'
+            )
+            return NetworkInfo(
+                timestamp=timestamp, interfaces=interfaces, routes=routes,
+                default_gateway=default.gateway if default else None,
+                default_interface=default.interface if default else None,
+                dns_config=dns, arp_table=arp or [], connections=connections,
+                listening_ports=listening, firewall=None,
+                total_rx_bytes=0, total_tx_bytes=0,
+                active_connections_count=sum(
+                    c.state == ConnectionState.ESTABLISHED for c in connections),
+                listening_ports_count=len(listening), errors=self._errors.copy(),
+                warnings=self._warnings.copy(),
+            )
 
         # Collect all network info in parallel where possible
         (
